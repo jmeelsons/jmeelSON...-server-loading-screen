@@ -113,82 +113,92 @@
       const MUSIC_FADE_MS = 1500;
       const MUSIC_MAX_INDEX = 999;
       const MUSIC_EMPTY_STREAK = 3;
+
+      const IMG_MAX_INDEX = 999;
+      const IMG_EMPTY_STREAK = 3;
+      const IMG_PARALLEL = 6;
+
       const container = document.getElementById('slideshow');
       const noImagesMsg = document.getElementById('noImages');
 
       function probeImage(url) {
         return new Promise((resolve) => {
           const img = new Image();
-          img.onload = () => resolve({ ok: true, url });
+          img.onload = () => resolve({ ok: true, url, img });
           img.onerror = () => resolve({ ok: false, url });
           img.src = url;
         });
       }
 
-      async function discoverImages() {
-        const found = [];
-        const MAX_EMPTY_STREAK = 3;
-        const MAX_INDEX = 999;
-
-        for (let i = 1; i <= MAX_INDEX; i++) {
-          let foundAtThisIndex = false;
-
-          for (const ext of EXTENSIONS) {
-            const url = `${FOLDER}${i}.${ext}`;
-            const result = await probeImage(url);
-            if (result.ok) {
-              found.push(url);
-              foundAtThisIndex = true;
-              break;
-            }
-          }
-
-          if (!foundAtThisIndex) {
-            let hasFuture = false;
-            for (let j = i + 1; j <= i + MAX_EMPTY_STREAK; j++) {
-              for (const ext of EXTENSIONS) {
-                const url = `${FOLDER}${j}.${ext}`;
-                const result = await probeImage(url);
-                if (result.ok) {
-                  hasFuture = true;
-                  break;
-                }
-              }
-              if (hasFuture) break;
-            }
-
-            if (!hasFuture) {
-              break;
-            }
-          }
+      async function probeIndex(i) {
+        for (const ext of EXTENSIONS) {
+          const url = `${FOLDER}${i}.${ext}`;
+          const result = await probeImage(url);
+          if (result.ok) return url;
         }
-
-        return found;
+        return null;
       }
 
-      function startSlideshow(urls) {
-        if (urls.length === 0) {
-          noImagesMsg.style.display = 'flex';
-          return;
+      async function discoverImagesStream(onFound, onDone) {
+        const found = [];
+        let stop = false;
+        let emptyStreak = 0;
+        let nextIndex = 1;
+
+        async function worker() {
+          while (!stop) {
+            const i = nextIndex++;
+            if (i > IMG_MAX_INDEX) { stop = true; break; }
+
+            const url = await probeIndex(i);
+            if (url) {
+              emptyStreak = 0;
+              found.push(url);
+              onFound(url);
+            } else {
+              emptyStreak++;
+              if (emptyStreak >= IMG_EMPTY_STREAK) {
+                stop = true;
+                break;
+              }
+            }
+          }
         }
 
-        const imgElements = urls.map((src, i) => {
-          const img = document.createElement('img');
-          img.src = src;
-          img.alt = 'Garry\'s Mod screenshot ' + (i + 1);
-          if (i === 0) img.classList.add('active');
-          container.appendChild(img);
-          return img;
-        });
+        const workers = [];
+        for (let w = 0; w < IMG_PARALLEL; w++) workers.push(worker());
+        await Promise.all(workers);
 
-        if (imgElements.length > 1) {
-          let current = 0;
-          setInterval(() => {
-            imgElements[current].classList.remove('active');
-            current = (current + 1) % imgElements.length;
-            imgElements[current].classList.add('active');
-          }, INTERVAL);
+        onDone(found);
+      }
+
+      let imgElements = [];
+      let current = 0;
+      let slideTimer = null;
+
+      function addImage(url) {
+        const img = document.createElement('img');
+        img.src = url;
+        img.alt = 'Garry\'s Mod screenshot ' + (imgElements.length + 1);
+        if (imgElements.length === 0) img.classList.add('active');
+        container.appendChild(img);
+        imgElements.push(img);
+
+        if (imgElements.length === 1) {
+          noImagesMsg.style.display = 'none';
         }
+        if (imgElements.length > 1 && !slideTimer) {
+          startSlideTimer();
+        }
+      }
+
+      function startSlideTimer() {
+        slideTimer = setInterval(() => {
+          if (imgElements.length < 2) return;
+          imgElements[current].classList.remove('active');
+          current = (current + 1) % imgElements.length;
+          imgElements[current].classList.add('active');
+        }, INTERVAL);
       }
 
       const audio = new Audio();
@@ -196,7 +206,6 @@
       audio.preload = 'auto';
       let musicList = [];
       let lastTrackIndex = -1;
-      let musicStarted = false;
       let gestureBound = false;
 
       function probeAudio(url) {
@@ -211,36 +220,38 @@
 
       async function discoverMusic() {
         const found = [];
+        let emptyStreak = 0;
+        let nextIndex = 1;
+        let stop = false;
 
-        for (let i = 1; i <= MUSIC_MAX_INDEX; i++) {
-          let foundAtThisIndex = false;
+        async function worker() {
+          while (!stop) {
+            const i = nextIndex++;
+            if (i > MUSIC_MAX_INDEX) { stop = true; break; }
 
-          for (const ext of MUSIC_EXTENSIONS) {
-            const url = `${MUSIC_FOLDER}${i}.${ext}`;
-            const result = await probeAudio(url);
-            if (result.ok) {
-              found.push(url);
-              foundAtThisIndex = true;
-              break;
+            let hit = null;
+            for (const ext of MUSIC_EXTENSIONS) {
+              const url = `${MUSIC_FOLDER}${i}.${ext}`;
+              const result = await probeAudio(url);
+              if (result.ok) { hit = url; break; }
             }
-          }
 
-          if (!foundAtThisIndex) {
-            let hasFuture = false;
-            for (let j = i + 1; j <= i + MUSIC_EMPTY_STREAK; j++) {
-              for (const ext of MUSIC_EXTENSIONS) {
-                const url = `${MUSIC_FOLDER}${j}.${ext}`;
-                const result = await probeAudio(url);
-                if (result.ok) {
-                  hasFuture = true;
-                  break;
-                }
+            if (hit) {
+              emptyStreak = 0;
+              found.push(hit);
+            } else {
+              emptyStreak++;
+              if (emptyStreak >= MUSIC_EMPTY_STREAK) {
+                stop = true;
+                break;
               }
-              if (hasFuture) break;
             }
-            if (!hasFuture) break;
           }
         }
+
+        const workers = [];
+        for (let w = 0; w < 4; w++) workers.push(worker());
+        await Promise.all(workers);
 
         return found;
       }
@@ -248,12 +259,8 @@
       function pickRandomTrack(excludeIndex = -1) {
         if (musicList.length === 0) return -1;
         if (musicList.length === 1) return 0;
-
         let idx;
-        do {
-          idx = Math.floor(Math.random() * musicList.length);
-        } while (idx === excludeIndex);
-
+        do { idx = Math.floor(Math.random() * musicList.length); } while (idx === excludeIndex);
         return idx;
       }
 
@@ -262,7 +269,6 @@
         const stepTime = durationMs / steps;
         const stepDelta = targetVolume / steps;
         let currentVolume = audio.volume;
-
         const timer = setInterval(() => {
           currentVolume = Math.min(targetVolume, currentVolume + stepDelta);
           audio.volume = currentVolume;
@@ -275,7 +281,6 @@
 
       function tryPlay(index) {
         if (index < 0 || index >= musicList.length) return;
-
         lastTrackIndex = index;
         audio.src = musicList[index];
         audio.volume = 0;
@@ -283,15 +288,9 @@
         const playPromise = audio.play();
         if (playPromise && typeof playPromise.then === 'function') {
           playPromise
-            .then(() => {
-              musicStarted = true;
-              fadeIn(MUSIC_VOLUME, MUSIC_FADE_MS);
-            })
-            .catch(() => {
-              bindFirstGesture();
-            });
+            .then(() => fadeIn(MUSIC_VOLUME, MUSIC_FADE_MS))
+            .catch(() => bindFirstGesture());
         } else {
-          musicStarted = true;
           fadeIn(MUSIC_VOLUME, MUSIC_FADE_MS);
         }
       }
@@ -299,31 +298,16 @@
       function bindFirstGesture() {
         if (gestureBound) return;
         gestureBound = true;
-
         const events = ['pointerdown', 'mousedown', 'click', 'touchstart', 'keydown', 'mousemove', 'wheel', 'scroll'];
-
         const resume = () => {
-          events.forEach((ev) => {
-            document.removeEventListener(ev, resume, true);
-          });
+          events.forEach((ev) => document.removeEventListener(ev, resume, true));
           gestureBound = false;
-
           if (!audio.src) return;
-
           audio.play()
-            .then(() => {
-              musicStarted = true;
-              audio.volume = 0;
-              fadeIn(MUSIC_VOLUME, MUSIC_FADE_MS);
-            })
-            .catch(() => {
-              bindFirstGesture();
-            });
+            .then(() => { audio.volume = 0; fadeIn(MUSIC_VOLUME, MUSIC_FADE_MS); })
+            .catch(() => bindFirstGesture());
         };
-
-        events.forEach((ev) => {
-          document.addEventListener(ev, resume, { capture: true, once: true });
-        });
+        events.forEach((ev) => document.addEventListener(ev, resume, { capture: true, once: true }));
       }
 
       audio.addEventListener('ended', () => {
@@ -337,12 +321,20 @@
           console.warn('Папка music пуста или не найдена');
           return;
         }
-
-        const first = pickRandomTrack(-1);
-        tryPlay(first);
+        tryPlay(pickRandomTrack(-1));
       }
 
-      discoverImages().then(startSlideshow);
+      let anyImage = false;
+      discoverImagesStream(
+        (url) => {
+          anyImage = true;
+          addImage(url);
+        },
+        () => {
+          if (!anyImage) noImagesMsg.style.display = 'flex';
+        }
+      );
+
       startMusic();
     })();
   </script>
