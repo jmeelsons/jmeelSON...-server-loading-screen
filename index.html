@@ -5,46 +5,91 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>GLM Loading</title>
   <style>
-    * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; }
-    body {
-      background: #0b0d10; min-height: 100vh; position: relative;
-      font-family: 'Bahnschrift', 'Segoe UI', sans-serif; overflow: hidden;
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      user-select: none;
     }
-    .slideshow { position: fixed; inset: 0; z-index: 0; }
+
+    body {
+      background: #0b0d10;
+      min-height: 100vh;
+      position: relative;
+      font-family: 'Bahnschrift', 'Segoe UI', sans-serif;
+      overflow: hidden;
+    }
+
+    .slideshow {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+    }
+
     .slideshow img {
-      position: absolute; inset: 0; width: 100%; height: 100%;
-      object-fit: cover; opacity: 0;
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      opacity: 0;
       transition: opacity 1.2s ease-in-out;
       filter: brightness(0.55) saturate(0.9);
     }
-    .slideshow img.active { opacity: 1; }
+
+    .slideshow img.active {
+      opacity: 1;
+    }
+
     .slideshow::after {
-      content: ''; position: absolute; inset: 0;
-      background: radial-gradient(ellipse at center, transparent 40%, rgba(11,13,16,0.85) 100%);
-      pointer-events: none; z-index: 1;
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(ellipse at center, transparent 40%, rgba(11, 13, 16, 0.85) 100%);
+      pointer-events: none;
+      z-index: 1;
     }
+
     .spinner {
-      position: fixed; bottom: 2rem; left: 2rem; z-index: 2;
-      width: 40px; height: 40px; border-radius: 50%;
-      border: 2px solid rgba(31,37,46,0.9); border-top-color: #c0ccda;
+      position: fixed;
+      bottom: 2rem;
+      left: 2rem;
+      z-index: 2;
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      border: 2px solid rgba(31, 37, 46, 0.9);
+      border-top-color: #c0ccda;
       animation: spin 0.9s linear infinite;
-      box-shadow: 0 0 12px rgba(200,220,255,0.12);
+      box-shadow: 0 0 12px rgba(200, 220, 255, 0.12);
     }
+
     .no-images {
-      position: fixed; inset: 0; z-index: 1;
-      display: flex; align-items: center; justify-content: center;
-      color: #4d5b6b; font-size: 0.9rem; letter-spacing: 1px;
-      text-transform: uppercase; text-align: center; padding: 2rem;
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #4d5b6b;
+      font-size: 0.9rem;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      text-align: center;
+      padding: 2rem;
     }
-    .debug {
-      position: fixed; top: 8px; left: 8px; z-index: 3;
-      color: #7f8c9b; font-size: 11px; line-height: 1.4;
-      background: rgba(0,0,0,0.5); padding: 6px 8px; border-radius: 4px;
-      max-width: 60vw; white-space: pre-wrap; pointer-events: none;
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
     }
-    @keyframes spin { to { transform: rotate(360deg); } }
+
     @media (max-width: 480px) {
-      .spinner { width: 30px; height: 30px; bottom: 1.2rem; left: 1.2rem; }
+      .spinner {
+        width: 30px;
+        height: 30px;
+        bottom: 1.2rem;
+        left: 1.2rem;
+      }
     }
   </style>
 </head>
@@ -53,7 +98,7 @@
   <div class="no-images" id="noImages" style="display: none;">
     Папка images пуста или не найдена
   </div>
-  //<div class="debug" id="debug"></div>
+
   <div class="spinner"></div>
 
   <script>
@@ -61,29 +106,24 @@
       const FOLDER = 'images/';
       const INTERVAL = 5000;
       const EXTENSIONS = ['jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp', 'avif'];
-      const IMG_MAX_INDEX = 200;
-      const IMG_EMPTY_STREAK = 3;
 
       const MUSIC_FOLDER = 'music/';
       const MUSIC_EXTENSIONS = ['mp3', 'ogg', 'wav', 'm4a', 'aac', 'flac', 'opus'];
       const MUSIC_VOLUME = 0.15;
       const MUSIC_FADE_MS = 1500;
-      const MUSIC_MAX_INDEX = 200;
+      const MUSIC_MAX_INDEX = 999;
       const MUSIC_EMPTY_STREAK = 3;
+
+      const IMG_MAX_INDEX = 999;
+      const IMG_EMPTY_STREAK = 3;
 
       const container = document.getElementById('slideshow');
       const noImagesMsg = document.getElementById('noImages');
-      const debugEl = document.getElementById('debug');
-
-      const log = (msg) => {
-        console.log('[GLM]', msg);
-        if (debugEl) debugEl.textContent += msg + '\n';
-      };
 
       function probeImage(url) {
         return new Promise((resolve) => {
           const img = new Image();
-          img.onload = () => resolve({ ok: true, url, img });
+          img.onload = () => resolve({ ok: true, url });
           img.onerror = () => resolve({ ok: false, url });
           img.src = url;
         });
@@ -94,15 +134,14 @@
       let slideTimer = null;
       let anyImage = false;
 
-      function addImage(url, preloadedImg) {
+      function addImage(url) {
         anyImage = true;
-        const img = preloadedImg || document.createElement('img');
-        if (!preloadedImg) img.src = url;
+        const img = document.createElement('img');
+        img.src = url;
         img.alt = 'Garry\'s Mod screenshot ' + (imgElements.length + 1);
         if (imgElements.length === 0) img.classList.add('active');
         container.appendChild(img);
         imgElements.push(img);
-        log('added image #' + imgElements.length + ': ' + url);
 
         if (imgElements.length === 1) {
           noImagesMsg.style.display = 'none';
@@ -122,7 +161,6 @@
       }
 
       async function discoverImagesStream() {
-        log('scanning images/ ...');
         let emptyStreak = 0;
 
         for (let i = 1; i <= IMG_MAX_INDEX; i++) {
@@ -132,7 +170,7 @@
             const url = `${FOLDER}${i}.${ext}`;
             const result = await probeImage(url);
             if (result.ok) {
-              addImage(url, result.img);
+              addImage(url);
               foundAtThisIndex = true;
               emptyStreak = 0;
               break;
@@ -147,7 +185,10 @@
                 for (const ext of EXTENSIONS) {
                   const url = `${FOLDER}${j}.${ext}`;
                   const result = await probeImage(url);
-                  if (result.ok) { hasFuture = true; break; }
+                  if (result.ok) {
+                    hasFuture = true;
+                    break;
+                  }
                 }
                 if (hasFuture) break;
               }
@@ -158,10 +199,7 @@
         }
 
         if (!anyImage) {
-          log('no images found in ' + FOLDER);
           noImagesMsg.style.display = 'flex';
-        } else {
-          log('done, total images: ' + imgElements.length);
         }
       }
 
@@ -185,6 +223,7 @@
       async function discoverMusic() {
         const found = [];
         let emptyStreak = 0;
+
         for (let i = 1; i <= MUSIC_MAX_INDEX; i++) {
           let hit = null;
           for (const ext of MUSIC_EXTENSIONS) {
@@ -192,8 +231,11 @@
             const result = await probeAudio(url);
             if (result.ok) { hit = url; break; }
           }
-          if (hit) { found.push(hit); emptyStreak = 0; }
-          else {
+
+          if (hit) {
+            found.push(hit);
+            emptyStreak = 0;
+          } else {
             emptyStreak++;
             if (emptyStreak >= MUSIC_EMPTY_STREAK) {
               let hasFuture = false;
@@ -210,6 +252,7 @@
             }
           }
         }
+
         return found;
       }
 
@@ -241,6 +284,7 @@
         lastTrackIndex = index;
         audio.src = musicList[index];
         audio.volume = 0;
+
         const playPromise = audio.play();
         if (playPromise && typeof playPromise.then === 'function') {
           playPromise
@@ -254,7 +298,7 @@
       function bindFirstGesture() {
         if (gestureBound) return;
         gestureBound = true;
-        const events = ['pointerdown','mousedown','click','touchstart','keydown','mousemove','wheel','scroll'];
+        const events = ['pointerdown', 'mousedown', 'click', 'touchstart', 'keydown', 'mousemove', 'wheel', 'scroll'];
         const resume = () => {
           events.forEach((ev) => document.removeEventListener(ev, resume, true));
           gestureBound = false;
@@ -273,8 +317,10 @@
 
       async function startMusic() {
         musicList = await discoverMusic();
-        if (musicList.length === 0) { log('no music found'); return; }
-        log('music tracks: ' + musicList.length);
+        if (musicList.length === 0) {
+          console.warn('Папка music пуста или не найдена');
+          return;
+        }
         tryPlay(pickRandomTrack(-1));
       }
 
