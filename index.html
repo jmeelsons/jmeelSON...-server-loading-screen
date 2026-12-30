@@ -106,6 +106,12 @@
       const FOLDER = 'images/';
       const INTERVAL = 5000;
       const EXTENSIONS = ['jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp', 'avif'];
+      const MUSIC_FOLDER = 'music/';
+      const MUSIC_EXTENSIONS = ['mp3', 'ogg', 'wav', 'm4a', 'aac', 'flac', 'opus'];
+      const MUSIC_VOLUME = 0.15;
+      const MUSIC_FADE_MS = 1500;
+      const MUSIC_MAX_INDEX = 999;
+      const MUSIC_EMPTY_STREAK = 3;
 
       const container = document.getElementById('slideshow');
       const noImagesMsg = document.getElementById('noImages');
@@ -185,7 +191,159 @@
         }
       }
 
+      const audio = new Audio();
+      audio.volume = 0;
+      audio.preload = 'auto';
+      let musicList = [];
+      let lastTrackIndex = -1;
+      let musicReady = false;
+
+      function probeAudio(url) {
+        return new Promise((resolve) => {
+          const a = new Audio();
+          a.preload = 'metadata';
+          a.onloadedmetadata = () => resolve({ ok: true, url });
+          a.onerror = () => resolve({ ok: false, url });
+          a.src = url;
+        });
+      }
+
+      async function discoverMusic() {
+        const found = [];
+
+        for (let i = 1; i <= MUSIC_MAX_INDEX; i++) {
+          let foundAtThisIndex = false;
+
+          for (const ext of MUSIC_EXTENSIONS) {
+            const url = `${MUSIC_FOLDER}${i}.${ext}`;
+            const result = await probeAudio(url);
+            if (result.ok) {
+              found.push(url);
+              foundAtThisIndex = true;
+              break;
+            }
+          }
+
+          if (!foundAtThisIndex) {
+            let hasFuture = false;
+            for (let j = i + 1; j <= i + MUSIC_EMPTY_STREAK; j++) {
+              for (const ext of MUSIC_EXTENSIONS) {
+                const url = `${MUSIC_FOLDER}${j}.${ext}`;
+                const result = await probeAudio(url);
+                if (result.ok) {
+                  hasFuture = true;
+                  break;
+                }
+              }
+              if (hasFuture) break;
+            }
+            if (!hasFuture) break;
+          }
+        }
+
+        return found;
+      }
+
+      function pickRandomTrack(excludeIndex = -1) {
+        if (musicList.length === 0) return -1;
+        if (musicList.length === 1) return 0;
+
+        let idx;
+        do {
+          idx = Math.floor(Math.random() * musicList.length);
+        } while (idx === excludeIndex);
+
+        return idx;
+      }
+
+      function fadeIn(targetVolume, durationMs) {
+        const steps = Math.max(1, Math.floor(durationMs / 50));
+        const stepTime = durationMs / steps;
+        const stepDelta = targetVolume / steps;
+        let currentVolume = audio.volume;
+
+        const timer = setInterval(() => {
+          currentVolume = Math.min(targetVolume, currentVolume + stepDelta);
+          audio.volume = currentVolume;
+          if (currentVolume >= targetVolume - 0.0001) {
+            audio.volume = targetVolume;
+            clearInterval(timer);
+          }
+        }, stepTime);
+      }
+
+      function fadeOut(durationMs, callback) {
+        const steps = Math.max(1, Math.floor(durationMs / 50));
+        const stepTime = durationMs / steps;
+        const startVolume = audio.volume;
+        const stepDelta = startVolume / steps;
+        let currentVolume = startVolume;
+
+        const timer = setInterval(() => {
+          currentVolume = Math.max(0, currentVolume - stepDelta);
+          audio.volume = currentVolume;
+          if (currentVolume <= 0.0001) {
+            audio.volume = 0;
+            clearInterval(timer);
+            if (callback) callback();
+          }
+        }, stepTime);
+      }
+
+      function playTrack(index) {
+        if (index < 0 || index >= musicList.length) return;
+
+        lastTrackIndex = index;
+        audio.src = musicList[index];
+        audio.volume = 0;
+
+        const playPromise = audio.play();
+        if (playPromise && typeof playPromise.then === 'function') {
+          playPromise
+            .then(() => fadeIn(MUSIC_VOLUME, MUSIC_FADE_MS))
+            .catch(() => {
+              waitForUserGesture();
+            });
+        } else {
+          fadeIn(MUSIC_VOLUME, MUSIC_FADE_MS);
+        }
+      }
+
+      function waitForUserGesture() {
+        const resume = () => {
+          document.removeEventListener('click', resume);
+          document.removeEventListener('keydown', resume);
+          document.removeEventListener('touchstart', resume);
+          if (audio.src) {
+            audio.play()
+              .then(() => fadeIn(MUSIC_VOLUME, MUSIC_FADE_MS))
+              .catch(() => {});
+          }
+        };
+        document.addEventListener('click', resume, { once: true });
+        document.addEventListener('keydown', resume, { once: true });
+        document.addEventListener('touchstart', resume, { once: true });
+      }
+
+      audio.addEventListener('ended', () => {
+        const next = pickRandomTrack(lastTrackIndex);
+        if (next >= 0) playTrack(next);
+      });
+
+      async function startMusic() {
+        musicList = await discoverMusic();
+        if (musicList.length === 0) {
+          console.warn('Папка music пуста или не найдена');
+          return;
+        }
+
+        musicReady = true;
+        const first = pickRandomTrack(-1);
+        playTrack(first);
+      }
+
       discoverImages().then(startSlideshow);
+      startMusic();
     })();
   </script>
 </body>
