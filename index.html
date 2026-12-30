@@ -50,24 +50,10 @@
       z-index: 1;
     }
 
-    .server-name {
-      position: fixed;
-      bottom: 2rem;
-      left: 2rem;
-      z-index: 2;
-      font-family: 'Bahnschrift', 'Segoe UI', sans-serif;
-      font-size: 1rem;
-      font-weight: 400;
-      letter-spacing: 1.5px;
-      color: #b8c4d4;
-      text-transform: uppercase;
-      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
-    }
-
     .spinner {
       position: fixed;
       bottom: 2rem;
-      right: 2rem;
+      left: 2rem;
       z-index: 2;
       width: 40px;
       height: 40px;
@@ -98,16 +84,11 @@
     }
 
     @media (max-width: 480px) {
-      .server-name {
-        font-size: 0.75rem;
-        bottom: 1.2rem;
-        left: 1.2rem;
-      }
       .spinner {
         width: 30px;
         height: 30px;
         bottom: 1.2rem;
-        right: 1.2rem;
+        left: 1.2rem;
       }
     }
   </style>
@@ -118,7 +99,6 @@
     Папка images пуста или не найдена
   </div>
 
-  <div class="server-name">GLM</div>
   <div class="spinner"></div>
 
   <script>
@@ -204,7 +184,7 @@
           }, INTERVAL);
         }
       }
-      
+
       discoverImages().then(startSlideshow);
     })();
   </script>
