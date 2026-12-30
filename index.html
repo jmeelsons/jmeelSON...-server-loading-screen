@@ -5,107 +5,87 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>GLM Loading</title>
   <style>
-    * {
-      margin: 0;
-      padding: 0;
-      box-sizing: border-box;
-      user-select: none;
-    }
-
+    * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; }
     body {
-      background: #0b0d10;
-      min-height: 100vh;
-      position: relative;
-      font-family: 'Bahnschrift', 'Segoe UI', sans-serif;
-      overflow: hidden;
+      background: #0b0d10; min-height: 100vh; position: relative;
+      font-family: 'Bahnschrift', 'Segoe UI', sans-serif; overflow: hidden;
     }
-
-    .slideshow {
-      position: fixed;
-      inset: 0;
-      z-index: 0;
-    }
-
+    .slideshow { position: fixed; inset: 0; z-index: 0; }
     .slideshow img {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      opacity: 0;
+      position: absolute; inset: 0; width: 100%; height: 100%;
+      object-fit: cover; opacity: 0;
       transition: opacity 1.2s ease-in-out;
       filter: brightness(0.55) saturate(0.9);
     }
-
-    .slideshow img.active {
-      opacity: 1;
-    }
-
+    .slideshow img.active { opacity: 1; }
     .slideshow::after {
-      content: '';
-      position: absolute;
-      inset: 0;
-      background: radial-gradient(ellipse at center, transparent 40%, rgba(11, 13, 16, 0.85) 100%);
-      pointer-events: none;
-      z-index: 1;
+      content: ''; position: absolute; inset: 0;
+      background: radial-gradient(ellipse at center, transparent 40%, rgba(11,13,16,0.85) 100%);
+      pointer-events: none; z-index: 1;
     }
-
     .spinner {
-      position: fixed;
-      bottom: 2rem;
-      left: 2rem;
-      z-index: 2;
-      width: 40px;
-      height: 40px;
-      border-radius: 50%;
-      border: 2px solid rgba(31, 37, 46, 0.9);
-      border-top-color: #c0ccda;
+      position: fixed; bottom: 2rem; left: 2rem; z-index: 2;
+      width: 40px; height: 40px; border-radius: 50%;
+      border: 2px solid rgba(31,37,46,0.9); border-top-color: #c0ccda;
       animation: spin 0.9s linear infinite;
-      box-shadow: 0 0 12px rgba(200, 220, 255, 0.12);
+      box-shadow: 0 0 12px rgba(200,220,255,0.12);
     }
-
-    .no-images {
-      position: fixed;
-      inset: 0;
-      z-index: 1;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      color: #4d5b6b;
-      font-size: 0.9rem;
-      letter-spacing: 1px;
-      text-transform: uppercase;
-      text-align: center;
-      padding: 2rem;
-    }
-
-    @keyframes spin {
-      to { transform: rotate(360deg); }
-    }
-
+    @keyframes spin { to { transform: rotate(360deg); } }
     @media (max-width: 480px) {
-      .spinner {
-        width: 30px;
-        height: 30px;
-        bottom: 1.2rem;
-        left: 1.2rem;
-      }
+      .spinner { width: 30px; height: 30px; bottom: 1.2rem; left: 1.2rem; }
     }
   </style>
 </head>
 <body>
   <div class="slideshow" id="slideshow"></div>
-  <div class="no-images" id="noImages" style="display: none;">
-    Папка images пуста или не найдена
-  </div>
-
   <div class="spinner"></div>
 
   <script>
     (function () {
-      const FOLDER = 'images/';
+      const IMAGES = [
+        'images/1.jpg',
+        'images/2.jpg',
+        'images/3.jpg',
+        'images/4.jpg',
+        'images/5.jpg',
+        'images/6.jpg',
+        'images/7.jpg',
+        'images/8.jpg',
+        'images/9.jpg',
+        'images/10.jpg',
+        'images/11.jpg',
+        'images/12.jpg',
+        'images/13.jpg',
+        'images/14.jpg',
+        'images/15.jpg',
+        'images/16.jpg',
+        'images/17.jpg',
+        'images/18.jpg',
+        'images/19.jpg',
+        'images/20.jpg'       
+      ];
       const INTERVAL = 5000;
-      const EXTENSIONS = ['jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp', 'avif'];
+
+      const container = document.getElementById('slideshow');
+      let current = 0;
+      let imgs = [];
+
+      IMAGES.forEach((src, i) => {
+        const img = document.createElement('img');
+        img.src = src;
+        img.alt = 'Screenshot ' + (i + 1);
+        if (i === 0) img.classList.add('active');
+        container.appendChild(img);
+        imgs.push(img);
+      });
+
+      if (imgs.length > 1) {
+        setInterval(() => {
+          imgs[current].classList.remove('active');
+          current = (current + 1) % imgs.length;
+          imgs[current].classList.add('active');
+        }, INTERVAL);
+      }
 
       const MUSIC_FOLDER = 'music/';
       const MUSIC_EXTENSIONS = ['mp3', 'ogg', 'wav', 'm4a', 'aac', 'flac', 'opus'];
@@ -113,95 +93,6 @@
       const MUSIC_FADE_MS = 1500;
       const MUSIC_MAX_INDEX = 999;
       const MUSIC_EMPTY_STREAK = 3;
-
-      const IMG_MAX_INDEX = 999;
-      const IMG_EMPTY_STREAK = 3;
-
-      const container = document.getElementById('slideshow');
-      const noImagesMsg = document.getElementById('noImages');
-
-      function probeImage(url) {
-        return new Promise((resolve) => {
-          const img = new Image();
-          img.onload = () => resolve({ ok: true, url });
-          img.onerror = () => resolve({ ok: false, url });
-          img.src = url;
-        });
-      }
-
-      let imgElements = [];
-      let current = 0;
-      let slideTimer = null;
-      let anyImage = false;
-
-      function addImage(url) {
-        anyImage = true;
-        const img = document.createElement('img');
-        img.src = url;
-        img.alt = 'Garry\'s Mod screenshot ' + (imgElements.length + 1);
-        if (imgElements.length === 0) img.classList.add('active');
-        container.appendChild(img);
-        imgElements.push(img);
-
-        if (imgElements.length === 1) {
-          noImagesMsg.style.display = 'none';
-        }
-        if (imgElements.length > 1 && !slideTimer) {
-          startSlideTimer();
-        }
-      }
-
-      function startSlideTimer() {
-        slideTimer = setInterval(() => {
-          if (imgElements.length < 2) return;
-          imgElements[current].classList.remove('active');
-          current = (current + 1) % imgElements.length;
-          imgElements[current].classList.add('active');
-        }, INTERVAL);
-      }
-
-      async function discoverImagesStream() {
-        let emptyStreak = 0;
-
-        for (let i = 1; i <= IMG_MAX_INDEX; i++) {
-          let foundAtThisIndex = false;
-
-          for (const ext of EXTENSIONS) {
-            const url = `${FOLDER}${i}.${ext}`;
-            const result = await probeImage(url);
-            if (result.ok) {
-              addImage(url);
-              foundAtThisIndex = true;
-              emptyStreak = 0;
-              break;
-            }
-          }
-
-          if (!foundAtThisIndex) {
-            emptyStreak++;
-            if (emptyStreak >= IMG_EMPTY_STREAK) {
-              let hasFuture = false;
-              for (let j = i + 1; j <= i + IMG_EMPTY_STREAK * 2; j++) {
-                for (const ext of EXTENSIONS) {
-                  const url = `${FOLDER}${j}.${ext}`;
-                  const result = await probeImage(url);
-                  if (result.ok) {
-                    hasFuture = true;
-                    break;
-                  }
-                }
-                if (hasFuture) break;
-              }
-              if (!hasFuture) break;
-              emptyStreak = 0;
-            }
-          }
-        }
-
-        if (!anyImage) {
-          noImagesMsg.style.display = 'flex';
-        }
-      }
 
       const audio = new Audio();
       audio.volume = 0;
@@ -318,13 +209,12 @@
       async function startMusic() {
         musicList = await discoverMusic();
         if (musicList.length === 0) {
-          console.warn('Папка music пуста или не найдена');
+          console.warn('[GLM] Папка music пуста или не найдена');
           return;
         }
         tryPlay(pickRandomTrack(-1));
       }
 
-      discoverImagesStream();
       startMusic();
     })();
   </script>
