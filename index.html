@@ -116,7 +116,6 @@
 
       const IMG_MAX_INDEX = 999;
       const IMG_EMPTY_STREAK = 3;
-      const IMG_PARALLEL = 6;
 
       const container = document.getElementById('slideshow');
       const noImagesMsg = document.getElementById('noImages');
@@ -124,59 +123,19 @@
       function probeImage(url) {
         return new Promise((resolve) => {
           const img = new Image();
-          img.onload = () => resolve({ ok: true, url, img });
+          img.onload = () => resolve({ ok: true, url });
           img.onerror = () => resolve({ ok: false, url });
           img.src = url;
         });
       }
 
-      async function probeIndex(i) {
-        for (const ext of EXTENSIONS) {
-          const url = `${FOLDER}${i}.${ext}`;
-          const result = await probeImage(url);
-          if (result.ok) return url;
-        }
-        return null;
-      }
-
-      async function discoverImagesStream(onFound, onDone) {
-        const found = [];
-        let stop = false;
-        let emptyStreak = 0;
-        let nextIndex = 1;
-
-        async function worker() {
-          while (!stop) {
-            const i = nextIndex++;
-            if (i > IMG_MAX_INDEX) { stop = true; break; }
-
-            const url = await probeIndex(i);
-            if (url) {
-              emptyStreak = 0;
-              found.push(url);
-              onFound(url);
-            } else {
-              emptyStreak++;
-              if (emptyStreak >= IMG_EMPTY_STREAK) {
-                stop = true;
-                break;
-              }
-            }
-          }
-        }
-
-        const workers = [];
-        for (let w = 0; w < IMG_PARALLEL; w++) workers.push(worker());
-        await Promise.all(workers);
-
-        onDone(found);
-      }
-
       let imgElements = [];
       let current = 0;
       let slideTimer = null;
+      let anyImage = false;
 
       function addImage(url) {
+        anyImage = true;
         const img = document.createElement('img');
         img.src = url;
         img.alt = 'Garry\'s Mod screenshot ' + (imgElements.length + 1);
@@ -201,6 +160,49 @@
         }, INTERVAL);
       }
 
+      async function discoverImagesStream() {
+        let emptyStreak = 0;
+
+        for (let i = 1; i <= IMG_MAX_INDEX; i++) {
+          let foundAtThisIndex = false;
+
+          for (const ext of EXTENSIONS) {
+            const url = `${FOLDER}${i}.${ext}`;
+            const result = await probeImage(url);
+            if (result.ok) {
+              addImage(url);
+              foundAtThisIndex = true;
+              emptyStreak = 0;
+              break;
+            }
+          }
+
+          if (!foundAtThisIndex) {
+            emptyStreak++;
+            if (emptyStreak >= IMG_EMPTY_STREAK) {
+              let hasFuture = false;
+              for (let j = i + 1; j <= i + IMG_EMPTY_STREAK * 2; j++) {
+                for (const ext of EXTENSIONS) {
+                  const url = `${FOLDER}${j}.${ext}`;
+                  const result = await probeImage(url);
+                  if (result.ok) {
+                    hasFuture = true;
+                    break;
+                  }
+                }
+                if (hasFuture) break;
+              }
+              if (!hasFuture) break;
+              emptyStreak = 0;
+            }
+          }
+        }
+
+        if (!anyImage) {
+          noImagesMsg.style.display = 'flex';
+        }
+      }
+
       const audio = new Audio();
       audio.volume = 0;
       audio.preload = 'auto';
@@ -221,37 +223,35 @@
       async function discoverMusic() {
         const found = [];
         let emptyStreak = 0;
-        let nextIndex = 1;
-        let stop = false;
 
-        async function worker() {
-          while (!stop) {
-            const i = nextIndex++;
-            if (i > MUSIC_MAX_INDEX) { stop = true; break; }
+        for (let i = 1; i <= MUSIC_MAX_INDEX; i++) {
+          let hit = null;
+          for (const ext of MUSIC_EXTENSIONS) {
+            const url = `${MUSIC_FOLDER}${i}.${ext}`;
+            const result = await probeAudio(url);
+            if (result.ok) { hit = url; break; }
+          }
 
-            let hit = null;
-            for (const ext of MUSIC_EXTENSIONS) {
-              const url = `${MUSIC_FOLDER}${i}.${ext}`;
-              const result = await probeAudio(url);
-              if (result.ok) { hit = url; break; }
-            }
-
-            if (hit) {
-              emptyStreak = 0;
-              found.push(hit);
-            } else {
-              emptyStreak++;
-              if (emptyStreak >= MUSIC_EMPTY_STREAK) {
-                stop = true;
-                break;
+          if (hit) {
+            found.push(hit);
+            emptyStreak = 0;
+          } else {
+            emptyStreak++;
+            if (emptyStreak >= MUSIC_EMPTY_STREAK) {
+              let hasFuture = false;
+              for (let j = i + 1; j <= i + MUSIC_EMPTY_STREAK * 2; j++) {
+                for (const ext of MUSIC_EXTENSIONS) {
+                  const url = `${MUSIC_FOLDER}${j}.${ext}`;
+                  const result = await probeAudio(url);
+                  if (result.ok) { hasFuture = true; break; }
+                }
+                if (hasFuture) break;
               }
+              if (!hasFuture) break;
+              emptyStreak = 0;
             }
           }
         }
-
-        const workers = [];
-        for (let w = 0; w < 4; w++) workers.push(worker());
-        await Promise.all(workers);
 
         return found;
       }
@@ -324,17 +324,7 @@
         tryPlay(pickRandomTrack(-1));
       }
 
-      let anyImage = false;
-      discoverImagesStream(
-        (url) => {
-          anyImage = true;
-          addImage(url);
-        },
-        () => {
-          if (!anyImage) noImagesMsg.style.display = 'flex';
-        }
-      );
-
+      discoverImagesStream();
       startMusic();
     })();
   </script>
