@@ -106,13 +106,13 @@
       const FOLDER = 'images/';
       const INTERVAL = 5000;
       const EXTENSIONS = ['jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp', 'avif'];
+
       const MUSIC_FOLDER = 'music/';
       const MUSIC_EXTENSIONS = ['mp3', 'ogg', 'wav', 'm4a', 'aac', 'flac', 'opus'];
       const MUSIC_VOLUME = 0.15;
       const MUSIC_FADE_MS = 1500;
       const MUSIC_MAX_INDEX = 999;
       const MUSIC_EMPTY_STREAK = 3;
-
       const container = document.getElementById('slideshow');
       const noImagesMsg = document.getElementById('noImages');
 
@@ -196,7 +196,8 @@
       audio.preload = 'auto';
       let musicList = [];
       let lastTrackIndex = -1;
-      let musicReady = false;
+      let musicStarted = false;
+      let gestureBound = false;
 
       function probeAudio(url) {
         return new Promise((resolve) => {
@@ -272,25 +273,7 @@
         }, stepTime);
       }
 
-      function fadeOut(durationMs, callback) {
-        const steps = Math.max(1, Math.floor(durationMs / 50));
-        const stepTime = durationMs / steps;
-        const startVolume = audio.volume;
-        const stepDelta = startVolume / steps;
-        let currentVolume = startVolume;
-
-        const timer = setInterval(() => {
-          currentVolume = Math.max(0, currentVolume - stepDelta);
-          audio.volume = currentVolume;
-          if (currentVolume <= 0.0001) {
-            audio.volume = 0;
-            clearInterval(timer);
-            if (callback) callback();
-          }
-        }, stepTime);
-      }
-
-      function playTrack(index) {
+      function tryPlay(index) {
         if (index < 0 || index >= musicList.length) return;
 
         lastTrackIndex = index;
@@ -300,34 +283,52 @@
         const playPromise = audio.play();
         if (playPromise && typeof playPromise.then === 'function') {
           playPromise
-            .then(() => fadeIn(MUSIC_VOLUME, MUSIC_FADE_MS))
+            .then(() => {
+              musicStarted = true;
+              fadeIn(MUSIC_VOLUME, MUSIC_FADE_MS);
+            })
             .catch(() => {
-              waitForUserGesture();
+              bindFirstGesture();
             });
         } else {
+          musicStarted = true;
           fadeIn(MUSIC_VOLUME, MUSIC_FADE_MS);
         }
       }
 
-      function waitForUserGesture() {
+      function bindFirstGesture() {
+        if (gestureBound) return;
+        gestureBound = true;
+
+        const events = ['pointerdown', 'mousedown', 'click', 'touchstart', 'keydown', 'mousemove', 'wheel', 'scroll'];
+
         const resume = () => {
-          document.removeEventListener('click', resume);
-          document.removeEventListener('keydown', resume);
-          document.removeEventListener('touchstart', resume);
-          if (audio.src) {
-            audio.play()
-              .then(() => fadeIn(MUSIC_VOLUME, MUSIC_FADE_MS))
-              .catch(() => {});
-          }
+          events.forEach((ev) => {
+            document.removeEventListener(ev, resume, true);
+          });
+          gestureBound = false;
+
+          if (!audio.src) return;
+
+          audio.play()
+            .then(() => {
+              musicStarted = true;
+              audio.volume = 0;
+              fadeIn(MUSIC_VOLUME, MUSIC_FADE_MS);
+            })
+            .catch(() => {
+              bindFirstGesture();
+            });
         };
-        document.addEventListener('click', resume, { once: true });
-        document.addEventListener('keydown', resume, { once: true });
-        document.addEventListener('touchstart', resume, { once: true });
+
+        events.forEach((ev) => {
+          document.addEventListener(ev, resume, { capture: true, once: true });
+        });
       }
 
       audio.addEventListener('ended', () => {
         const next = pickRandomTrack(lastTrackIndex);
-        if (next >= 0) playTrack(next);
+        if (next >= 0) tryPlay(next);
       });
 
       async function startMusic() {
@@ -337,9 +338,8 @@
           return;
         }
 
-        musicReady = true;
         const first = pickRandomTrack(-1);
-        playTrack(first);
+        tryPlay(first);
       }
 
       discoverImages().then(startSlideshow);
