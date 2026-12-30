@@ -2,631 +2,210 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-  <title>J-CITY loading</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GLM Loading</title>
   <style>
-    * { margin: 0; padding: 0; box-sizing: border-box; }
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      user-select: none;
+    }
 
     body {
-      background: #0d0d0f;
+      background: #0b0d10;
       min-height: 100vh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-family: 'Bahnschrift', system-ui, -apple-system, 'Helvetica Neue', sans-serif;
-      margin: 0;
+      position: relative;
+      font-family: 'Bahnschrift', 'Segoe UI', sans-serif;
       overflow: hidden;
     }
 
-    .bg-lines {
-      position: fixed; top: 0; left: 0;
-      width: 100vw; height: 100vh;
-      background: #0d0d0f; z-index: 0;
-      pointer-events: none;
-    }
-    .bg-lines canvas { display: block; width: 100%; height: 100%; }
-
-    .falling-emojis {
-      position: fixed; top: 0; left: 0;
-      width: 100vw; height: 100vh;
-      z-index: 1; pointer-events: none; overflow: hidden;
-    }
-    .falling-emojis img {
-      position: absolute; top: -80px;
-      user-select: none; will-change: transform;
-      animation: fall linear infinite;
-      filter: blur(0.2px); opacity: 0.45;
-      image-rendering: auto;
-    }
-    @keyframes fall {
-      0%   { transform: translateY(-80px) rotate(0deg) scale(1); opacity: 0.55; }
-      70%  { opacity: 0.42; }
-      100% { transform: translateY(calc(100vh + 140px)) rotate(360deg) scale(1.15); opacity: 0.12; }
-    }
-
-    .now-playing {
+    .slideshow {
       position: fixed;
-      top: 18px;
-      left: 50%;
-      transform: translateX(-50%) translateY(-12px);
-      z-index: 10;
-      display: flex;
-      align-items: center;
-      gap: 0.55rem;
-      padding: 0.45rem 1.1rem 0.45rem 0.85rem;
-      background: rgba(20, 10, 12, 0.55);
-      border: 1px solid rgba(200, 60, 60, 0.25);
-      border-radius: 999px;
-      backdrop-filter: blur(8px);
-      -webkit-backdrop-filter: blur(8px);
-      box-shadow: 0 4px 24px rgba(0, 0, 0, 0.45), 0 0 18px rgba(200, 60, 60, 0.12);
-      font-size: 0.72rem;
-      letter-spacing: 0.16em;
-      text-transform: uppercase;
-      color: #d8d8de;
-      font-weight: 300;
-      white-space: nowrap;
-      opacity: 0;
-      pointer-events: none;
-      user-select: none;
-      transition: opacity 0.6s ease, transform 0.6s ease;
-    }
-    .now-playing.visible {
-      opacity: 1;
-      transform: translateX(-50%) translateY(0);
-    }
-    .now-playing .np-icon {
-      display: inline-block;
-      width: 0.62rem;
-      height: 0.62rem;
-      border-radius: 50%;
-      background: rgba(220, 60, 60, 0.95);
-      box-shadow: 0 0 8px rgba(220, 60, 60, 0.8);
-      animation: np-pulse 1.6s ease-in-out infinite;
-      flex: 0 0 auto;
-    }
-    @keyframes np-pulse {
-      0%, 100% { opacity: 1; transform: scale(1); }
-      50%      { opacity: 0.35; transform: scale(0.82); }
-    }
-    .now-playing .np-label {
-      color: #8a8a92;
-      font-size: 0.62rem;
-      letter-spacing: 0.22em;
-    }
-    .now-playing .np-track {
-      color: #f0f0f4;
-      font-weight: 600;
-      letter-spacing: 0.12em;
-      max-width: 46vw;
-      overflow: hidden;
-      text-overflow: ellipsis;
+      inset: 0;
+      z-index: 0;
     }
 
-    .content {
-      position: relative; z-index: 2;
-      display: flex; flex-direction: column;
-      align-items: center; justify-content: center;
+    .slideshow img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      opacity: 0;
+      transition: opacity 1.2s ease-in-out;
+      filter: brightness(0.55) saturate(0.9);
+    }
+
+    .slideshow img.active {
+      opacity: 1;
+    }
+
+    .slideshow::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(ellipse at center, transparent 40%, rgba(11, 13, 16, 0.85) 100%);
+      pointer-events: none;
+      z-index: 1;
     }
 
     .server-name {
-      font-weight: 800; font-size: 12rem;
-      letter-spacing: 0.06em; text-transform: uppercase;
-      margin-bottom: 0.8rem;
-      text-shadow: 0 0 60px rgba(155, 0, 0, 0.4), 0 2px 20px rgba(0, 0, 0, 0.7);
-      font-family: inherit; text-align: center; line-height: 1;
-    }
-    .server-name .red   { color: rgba(255, 0, 0, 255); }
-    .server-name .white { color: #ffffff; }
-
-    .changing-messages {
-      position: relative; height: 2.4rem;
-      display: flex; align-items: center; justify-content: center;
-      width: 100%; max-width: 600px;
-      padding: 0 1rem; margin-top: 0.2rem;
-    }
-    .message {
-      position: absolute; left: 0; right: 0;
-      text-align: center; color: #b0b0b8;
-      font-size: 1.05rem; letter-spacing: 0.12em;
-      font-weight: 300; text-transform: uppercase;
-      opacity: 0; transform: translateY(6px);
-      transition: opacity 0.5s ease, transform 0.5s ease;
-      pointer-events: none;
-      text-shadow: 0 0 10px rgba(200, 60, 60, 0.15);
-      white-space: nowrap;
-    }
-    .message.active { opacity: 1; transform: translateY(0); }
-
-    .message-line {
-      width: 120px; height: 1px; margin-top: 0.6rem;
-      background: linear-gradient(90deg, transparent, rgba(200, 60, 60, 0.4), transparent);
-      opacity: 0.5;
-    }
-
-    .progress-wrap {
-      width: 320px; max-width: 80vw;
-      margin-top: 1.6rem;
-      display: flex; flex-direction: column; gap: 0.45rem;
-    }
-    .progress-info {
-      display: flex; align-items: baseline; justify-content: space-between;
-      font-size: 0.72rem; letter-spacing: 0.14em;
-      text-transform: uppercase; color: #8a8a92; font-weight: 300;
-    }
-    .progress-percent {
-      color: rgba(220, 60, 60, 0.95);
-      font-weight: 600;
-      font-variant-numeric: tabular-nums;
-      min-width: 3.2em; text-align: left;
-    }
-    .progress-file {
-      flex: 1; text-align: right;
-      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-      color: #6f6f78; font-size: 0.66rem; letter-spacing: 0.08em;
-    }
-    .progress-track {
-      position: relative; width: 100%; height: 2px;
-      background: rgba(255, 255, 255, 0.06);
-      border-radius: 2px; overflow: hidden;
-    }
-    .progress-fill {
-      position: absolute; top: 0; left: 0;
-      height: 100%; width: 0%;
-      background: linear-gradient(90deg, rgba(160, 30, 30, 0.9), rgba(220, 60, 60, 1));
-      box-shadow: 0 0 10px rgba(220, 60, 60, 0.5);
-      border-radius: 2px;
-      transition: width 0.35s ease;
-    }
-
-    .discord-footer {
       position: fixed;
-      bottom: 0; left: 0; right: 0;
-      z-index: 3;
+      bottom: 2rem;
+      left: 2rem;
+      z-index: 2;
+      font-family: 'Bahnschrift', 'Segoe UI', sans-serif;
+      font-size: 1rem;
+      font-weight: 400;
+      letter-spacing: 1.5px;
+      color: #b8c4d4;
+      text-transform: uppercase;
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+    }
+
+    .spinner {
+      position: fixed;
+      bottom: 2rem;
+      right: 2rem;
+      z-index: 2;
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      border: 2px solid rgba(31, 37, 46, 0.9);
+      border-top-color: #c0ccda;
+      animation: spin 0.9s linear infinite;
+      box-shadow: 0 0 12px rgba(200, 220, 255, 0.12);
+    }
+
+    .no-images {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: 0.9rem 1rem;
-      font-size: 0.78rem;
-      letter-spacing: 0.22em;
+      color: #4d5b6b;
+      font-size: 0.9rem;
+      letter-spacing: 1px;
       text-transform: uppercase;
-      color: #5a5a62;
-      font-weight: 300;
-      pointer-events: none;
-      user-select: none;
-      opacity: 0.7;
-      text-shadow: 0 0 10px rgba(200, 60, 60, 0.1);
+      text-align: center;
+      padding: 2rem;
     }
 
-    @media (max-width: 1280px) { .server-name { font-size: 9rem; } }
-    @media (max-width: 1024px) { .server-name { font-size: 7rem; } }
-    @media (max-width: 768px)  { .server-name { font-size: 5rem; } }
-    @media (max-width: 480px)  {
-      .server-name { font-size: 3.2rem; margin-bottom: 0.6rem; }
-      .changing-messages { height: 2rem; }
-      .message { font-size: 0.85rem; letter-spacing: 0.08em; }
-      .falling-emojis img { width: 28px; }
-      .progress-wrap { width: 240px; margin-top: 1.2rem; }
-      .progress-file { font-size: 0.6rem; }
-      .discord-footer { font-size: 0.62rem; letter-spacing: 0.14em; padding: 0.7rem 0.6rem; }
-      .now-playing { top: 10px; font-size: 0.62rem; padding: 0.35rem 0.8rem 0.35rem 0.65rem; }
-      .now-playing .np-label { font-size: 0.55rem; }
-      .now-playing .np-track { max-width: 40vw; }
+    @keyframes spin {
+      to { transform: rotate(360deg); }
     }
 
-    ::-webkit-scrollbar { width: 0; height: 0; }
+    @media (max-width: 480px) {
+      .server-name {
+        font-size: 0.75rem;
+        bottom: 1.2rem;
+        left: 1.2rem;
+      }
+      .spinner {
+        width: 30px;
+        height: 30px;
+        bottom: 1.2rem;
+        right: 1.2rem;
+      }
+    }
   </style>
-
-  <script src="jquery-3.4.1.min.js"></script>
-  <script src="config.js"></script>
-  <script src="main.js"></script>
 </head>
 <body>
-  <div class="bg-lines">
-    <canvas id="bgCanvas"></canvas>
+  <div class="slideshow" id="slideshow"></div>
+  <div class="no-images" id="noImages" style="display: none;">
+    Папка images пуста или не найдена
   </div>
 
-  <div class="falling-emojis" id="fallingEmojis"></div>
-
-  <div class="now-playing" id="nowPlaying">
-    <span class="np-icon"></span>
-    <span class="np-label">now playing:</span>
-    <span class="np-track" id="npTrack">—</span>
-  </div>
-
-  <div class="content">
-    <div class="server-name">
-      <span class="red">J</span><span class="white">-CITY</span>
-    </div>
-
-    <div class="changing-messages" id="changingMessages">
-      <span class="message active">Welcome to J-CITY :3</span>
-      <span class="message">Press F11 to help the server financially!</span>
-      <span class="message">Press F1 to open the spawnmenu!</span>
-      <span class="message">You have many functions available in: !menu</span>
-      <span class="message">Press F2 to enable the cursor in the game!</span>
-      <span class="message">just zbox_respawn for respawn.</span>
-      <span class="message">The ESC menu has a ton of features!</span>
-      <span class="message">Tired after a long day? We’ll take care of that!)</span>
-      <span class="message">Nikita Zuev, hi.</span>
-    </div>
-    <div class="message-line"></div>
-
-    <div class="progress-wrap">
-      <div class="progress-info">
-        <span class="progress-percent" id="progressPercent">0%</span>
-        <span class="progress-file" id="progressFile">initializing...</span>
-      </div>
-      <div class="progress-track">
-        <div class="progress-fill" id="progressFill"></div>
-      </div>
-    </div>
-  </div>
-
-  <div class="discord-footer">
-    discord.gg/ab4b8Ue7qe
-  </div>
+  <div class="server-name">GLM</div>
+  <div class="spinner"></div>
 
   <script>
-    (function() {
-      const progressFill    = document.getElementById('progressFill');
-      const progressPercent = document.getElementById('progressPercent');
-      const progressFile    = document.getElementById('progressFile');
+    (function () {
+      const FOLDER = 'images/';
+      const INTERVAL = 5000;
+      const EXTENSIONS = ['jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp', 'avif'];
 
-      let currentProgress = 0;
-      let targetProgress  = 0;
-      let smoothInterval  = null;
+      const container = document.getElementById('slideshow');
+      const noImagesMsg = document.getElementById('noImages');
 
-      function smoothProgress() {
-        if (smoothInterval) return;
-        smoothInterval = setInterval(() => {
-          if (Math.abs(currentProgress - targetProgress) < 0.1) {
-            currentProgress = targetProgress;
-            progressFill.style.width = currentProgress + '%';
-            progressPercent.textContent = Math.round(currentProgress) + '%';
-            clearInterval(smoothInterval);
-            smoothInterval = null;
-            return;
-          }
-          currentProgress += (targetProgress - currentProgress) * 0.15;
-          progressFill.style.width = currentProgress + '%';
-          progressPercent.textContent = Math.round(currentProgress) + '%';
-        }, 30);
-      }
-
-      window.setLoad = function(percentage) {
-        const p = Math.max(0, Math.min(100, Number(percentage) || 0));
-        if (p > targetProgress) {
-          targetProgress = p;
-          smoothProgress();
-        }
-      };
-
-      const origDownloadingFile = window.DownloadingFile;
-      window.DownloadingFile = function(filename) {
-        if (typeof origDownloadingFile === 'function') {
-          try { origDownloadingFile(filename); } catch(e) {}
-        }
-        if (progressFile && filename) {
-          progressFile.textContent = filename.length > 34
-            ? filename.slice(0, 31) + '...'
-            : filename;
-        }
-      };
-
-      const origSetStatusChanged = window.SetStatusChanged;
-      window.SetStatusChanged = function(status) {
-        if (typeof origSetStatusChanged === 'function') {
-          try { origSetStatusChanged(status); } catch(e) {}
-        }
-        if (progressFile && status) {
-          progressFile.textContent = status;
-        }
-        if (status === 'Workshop Complete') window.setLoad(80);
-        else if (status === 'Client info sent!') window.setLoad(95);
-        else if (status === 'Starting Lua...')   window.setLoad(100);
-      };
-
-      const origSetFilesTotal = window.SetFilesTotal;
-      window.SetFilesTotal = function(total) {
-        if (typeof origSetFilesTotal === 'function') {
-          try { origSetFilesTotal(total); } catch(e) {}
-        }
-        window._totalFiles = total;
-        if (progressFile) progressFile.textContent = 'files: ' + total;
-      };
-
-      const origSetFilesNeeded = window.SetFilesNeeded;
-      window.SetFilesNeeded = function(needed) {
-        if (typeof origSetFilesNeeded === 'function') {
-          try { origSetFilesNeeded(needed); } catch(e) {}
-        }
-        if (window._totalFiles && window._totalFiles > 0) {
-          const p = 100 - Math.round((needed / window._totalFiles) * 100);
-          window.setLoad(p);
-        }
-      };
-
-      const origGameDetails = window.GameDetails;
-      window.GameDetails = function(servername, serverurl, mapname, maxplayers, steamid, gamemode) {
-        if (typeof origGameDetails === 'function') {
-          try { origGameDetails(servername, serverurl, mapname, maxplayers, steamid, gamemode); } catch(e) {}
-        }
-        window.setLoad(1);
-        if (progressFile) progressFile.textContent = 'connecting...';
-      };
-
-      let fallbackActive = true;
-      let fallbackProgress = 0;
-
-      const fallbackCheck = setInterval(() => {
-        if (window._totalFiles && window._totalFiles > 0) {
-          fallbackActive = false;
-          clearInterval(fallbackCheck);
-        }
-      }, 500);
-
-      const fallbackInterval = setInterval(() => {
-        if (!fallbackActive) {
-          clearInterval(fallbackInterval);
-          return;
-        }
-        if (fallbackProgress < 85) {
-          fallbackProgress += Math.random() * 1.5 + 0.3;
-          if (fallbackProgress > 85) fallbackProgress = 85;
-          window.setLoad(fallbackProgress);
-        }
-      }, 400);
-
-      setTimeout(() => {
-        if (targetProgress < 1) {
-          window.setLoad(1);
-          if (progressFile) progressFile.textContent = 'loading...';
-        }
-      }, 3000);
-
-      const MUSIC_FILES = ['track1.mp3','track2.mp3','track3.mp3','track4.mp3','track5.mp3','track6.mp3','track7.mp3','track8.mp3','track9.mp3','track10.mp3','track11.mp3','track12.mp3','track13.mp3','track14.mp3','track15.mp3','track16.mp3','track17.mp3','track18.mp3','track19.mp3','track20.mp3','track21.mp3','track22.mp3','track23.mp3'];
-      const MUSIC_PATH = 'music/';
-      const TARGET_VOLUME = 0.05;
-      const FADE_IN_TIME = 4000;
-
-      const TRACK_NAMES = {
-        'track1.mp3':  'Zoom Noir',
-        'track2.mp3':  'just leave me to bleed',
-        'track3.mp3':  'SR20DET',
-        'track4.mp3':  'NEO INDUSTRIAL',
-        'track5.mp3':  'Logic',
-        'track6.mp3':  'Hatred',
-        'track7.mp3':  'shedon\'tluvyou',
-        'track8.mp3':  'the last thing she sent me',
-        'track9.mp3':  'BIOS - Slowed',
-        'track10.mp3': 'Monochrome LCD',
-        'track11.mp3': 'ice - Slowed',
-        'track12.mp3': 'popipo00',
-        'track13.mp3': '2neural',
-        'track14.mp3': 'U Weren\'t Here I Really Miss You',
-        'track15.mp3': 'genesis',
-        'track16.mp3': 'Lagtrain',
-        'track17.mp3': '#21',
-        'track18.mp3': 'Feelings - Slowed',
-        'track19.mp3': 'Mø4.5b',
-        'track20.mp3': 'Pulsewidth',
-        'track21.mp3': 'Maria...?',
-        'track22.mp3': 'zero',
-        'track23.mp3': 'still love you'
-      };
-
-      let audio = null;
-      let currentTrackIndex = 0;
-      let fadeInterval = null;
-      let musicStarted = false;
-      let interactionBound = false;
-
-      const npEl = document.getElementById('nowPlaying');
-      const npTrackEl = document.getElementById('npTrack');
-      let npHideTimer = null;
-
-      function prettyTrackName(filename) {
-        if (TRACK_NAMES[filename]) return TRACK_NAMES[filename];
-        const base = filename.replace(/\.[^.]+$/, '');
-        const m = base.match(/^([a-zA-Z]+)[-_ ]?(\d+)$/);
-        if (m) {
-          const word = m[1].charAt(0).toUpperCase() + m[1].slice(1);
-          return word + ' ' + m[2];
-        }
-        return base.charAt(0).toUpperCase() + base.slice(1);
-      }
-
-      function showNowPlaying(filename) {
-        if (!npEl || !npTrackEl) return;
-        npTrackEl.textContent = prettyTrackName(filename);
-        npEl.classList.add('visible');
-        if (npHideTimer) clearTimeout(npHideTimer);
-        npHideTimer = setTimeout(() => {
-          npEl.classList.remove('visible');
-        }, 4500);
-      }
-
-      function createAudio() {
-        if (audio) return;
-        audio = new Audio();
-        audio.loop = false;
-        audio.volume = 0;
-        audio.preload = 'auto';
-        audio.addEventListener('ended', () => nextTrack());
-        audio.addEventListener('error', () => { setTimeout(nextTrack, 1000); });
-      }
-
-      function fadeTo(targetVolume, duration, callback) {
-        if (!audio) return;
-        if (fadeInterval) clearInterval(fadeInterval);
-        const startVolume = audio.volume;
-        const startTime = performance.now();
-        const diff = targetVolume - startVolume;
-        if (Math.abs(diff) < 0.001) {
-          audio.volume = targetVolume;
-          if (callback) callback();
-          return;
-        }
-        fadeInterval = setInterval(() => {
-          const elapsed = performance.now() - startTime;
-          const progress = Math.min(elapsed / duration, 1);
-          const eased = 1 - Math.pow(1 - progress, 3);
-          audio.volume = Math.max(0, Math.min(1, startVolume + diff * eased));
-          if (progress >= 1) {
-            clearInterval(fadeInterval);
-            fadeInterval = null;
-            audio.volume = targetVolume;
-            if (callback) callback();
-          }
-        }, 30);
-      }
-
-      function playTrack(index) {
-        if (!audio) createAudio();
-        currentTrackIndex = ((index % MUSIC_FILES.length) + MUSIC_FILES.length) % MUSIC_FILES.length;
-        const filename = MUSIC_FILES[currentTrackIndex];
-        audio.src = MUSIC_PATH + filename;
-        audio.volume = 0;
-        showNowPlaying(filename);
-        const p = audio.play();
-        if (p !== undefined) {
-          p.then(() => {
-            musicStarted = true;
-            fadeTo(TARGET_VOLUME, FADE_IN_TIME);
-          }).catch(() => {
-            musicStarted = false;
-            bindInteraction();
-          });
-        } else {
-          bindInteraction();
-        }
-      }
-
-      function nextTrack() { if (audio) playTrack(currentTrackIndex + 1); }
-
-      function tryStartImmediately() {
-        if (!audio) createAudio();
-        currentTrackIndex = Math.floor(Math.random() * MUSIC_FILES.length);
-        const filename = MUSIC_FILES[currentTrackIndex];
-        audio.src = MUSIC_PATH + filename;
-        showNowPlaying(filename);
-
-        const p = audio.play();
-        if (p !== undefined) {
-          p.then(() => {
-            musicStarted = true;
-            fadeTo(TARGET_VOLUME, FADE_IN_TIME);
-          }).catch(() => {
-            musicStarted = false;
-            bindInteraction();
-          });
-        } else {
-          bindInteraction();
-        }
-      }
-
-      function bindInteraction() {
-        if (interactionBound) return;
-        interactionBound = true;
-
-        const startOnInteraction = () => {
-          if (musicStarted) return;
-          if (!audio) createAudio();
-
-          if (!audio.src) {
-            currentTrackIndex = Math.floor(Math.random() * MUSIC_FILES.length);
-            audio.src = MUSIC_PATH + MUSIC_FILES[currentTrackIndex];
-            showNowPlaying(MUSIC_FILES[currentTrackIndex]);
-          }
-
-          const p = audio.play();
-          if (p !== undefined) {
-            p.then(() => {
-              musicStarted = true;
-              fadeTo(TARGET_VOLUME, FADE_IN_TIME);
-            }).catch(() => {});
-          }
-        };
-
-        ['click', 'touchstart', 'keydown', 'mousemove', 'scroll'].forEach(ev => {
-          window.addEventListener(ev, startOnInteraction, { once: true, passive: true });
+      function probeImage(url) {
+        return new Promise((resolve) => {
+          const img = new Image();
+          img.onload = () => resolve({ ok: true, url });
+          img.onerror = () => resolve({ ok: false, url });
+          img.src = url;
         });
       }
 
-      tryStartImmediately();
+      async function discoverImages() {
+        const found = [];
+        const MAX_EMPTY_STREAK = 3;
+        const MAX_INDEX = 999;
 
-      const canvas = document.getElementById('bgCanvas');
-      const ctx = canvas.getContext('2d');
-      let W, H;
-      const xbars = 17, ybars = 30;
-      let animTime = 0;
-      const speed = 30;
+        for (let i = 1; i <= MAX_INDEX; i++) {
+          let foundAtThisIndex = false;
 
-      function resize() { W = canvas.width = window.innerWidth; H = canvas.height = window.innerHeight; }
-      function draw() {
-        animTime += 0.016;
-        ctx.clearRect(0, 0, W, H);
-        ctx.fillStyle = '#0d0d0f';
-        ctx.fillRect(0, 0, W, H);
-        ctx.strokeStyle = 'rgba(100, 20, 20, 0.12)';
-        ctx.lineWidth = 1;
-        for (let i = 1; i <= xbars + 1; i++) {
-          const yPos = (H / xbars) * (i - 1) + (animTime * speed % (H / xbars));
-          ctx.beginPath(); ctx.moveTo(0, yPos); ctx.lineTo(W, yPos); ctx.stroke();
+          for (const ext of EXTENSIONS) {
+            const url = `${FOLDER}${i}.${ext}`;
+            const result = await probeImage(url);
+            if (result.ok) {
+              found.push(url);
+              foundAtThisIndex = true;
+              break;
+            }
+          }
+
+          if (!foundAtThisIndex) {
+            let hasFuture = false;
+            for (let j = i + 1; j <= i + MAX_EMPTY_STREAK; j++) {
+              for (const ext of EXTENSIONS) {
+                const url = `${FOLDER}${j}.${ext}`;
+                const result = await probeImage(url);
+                if (result.ok) {
+                  hasFuture = true;
+                  break;
+                }
+              }
+              if (hasFuture) break;
+            }
+
+            if (!hasFuture) {
+              break;
+            }
+          }
         }
-        for (let i = 1; i <= ybars + 1; i++) {
-          const xPos = (W / ybars) * i - (animTime * speed % (W / ybars));
-          ctx.beginPath(); ctx.moveTo(xPos, 0); ctx.lineTo(xPos, H); ctx.stroke();
+
+        return found;
+      }
+
+      function startSlideshow(urls) {
+        if (urls.length === 0) {
+          noImagesMsg.style.display = 'flex';
+          return;
         }
-        requestAnimationFrame(draw);
-      }
-      window.addEventListener('resize', resize);
-      resize(); draw();
 
-      const messages = document.querySelectorAll('.message');
-      const totalMessages = messages.length;
-      let currentMessageIndex = 0;
-      function getRandomDifferentIndex() {
-        if (totalMessages <= 1) return 0;
-        let n;
-        do { n = Math.floor(Math.random() * totalMessages); } while (n === currentMessageIndex);
-        return n;
-      }
-      function nextMessage() {
-        messages[currentMessageIndex].classList.remove('active');
-        currentMessageIndex = getRandomDifferentIndex();
-        messages[currentMessageIndex].classList.add('active');
-      }
-      setInterval(nextMessage, 6001);
+        const imgElements = urls.map((src, i) => {
+          const img = document.createElement('img');
+          img.src = src;
+          img.alt = 'Garry\'s Mod screenshot ' + (i + 1);
+          if (i === 0) img.classList.add('active');
+          container.appendChild(img);
+          return img;
+        });
 
-      const emojiContainer = document.getElementById('fallingEmojis');
-      const EMOJI_FILES = Array.from({length: 100}, (_, i) => String(i + 1).padStart(3, '0') + '.png');
-      const EMOJI_PATH = 'emoji/';
-      const MAX_EMOJIS = 24;
-
-      function createEmoji() {
-        if (emojiContainer.children.length >= MAX_EMOJIS) return;
-        const img = document.createElement('img');
-        img.src = EMOJI_PATH + EMOJI_FILES[Math.floor(Math.random() * EMOJI_FILES.length)];
-        img.alt = '';
-        img.style.left = Math.random() * 100 + 'vw';
-        const duration = 8 + Math.random() * 10;
-        const delay = Math.random() * 10;
-        const size = 22 + Math.random() * 28;
-        const blurAmount = 0.2 + Math.random() * 0.5;
-        img.style.width = size + 'px';
-        img.style.animationDuration = duration + 's';
-        img.style.animationDelay = delay + 's';
-        img.style.filter = `blur(${blurAmount}px)`;
-        img.style.opacity = 0.35 + Math.random() * 0.2;
-        emojiContainer.appendChild(img);
-        const totalLifetime = (duration + delay) * 1000 + 800;
-        setTimeout(() => { if (img.parentNode) img.remove(); }, totalLifetime);
+        if (imgElements.length > 1) {
+          let current = 0;
+          setInterval(() => {
+            imgElements[current].classList.remove('active');
+            current = (current + 1) % imgElements.length;
+            imgElements[current].classList.add('active');
+          }, INTERVAL);
+        }
       }
-      for (let i = 0; i < 10; i++) createEmoji();
-      setInterval(createEmoji, 800);
-
+      
+      discoverImages().then(startSlideshow);
     })();
   </script>
 </body>
