@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>GLM Loading</title>
+  <title>GLM SANDBOX</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; }
     html, body {
@@ -68,34 +68,20 @@
       let W = 0, H = 0;
       let dpr = Math.min(window.devicePixelRatio || 1, 2);
 
-      const FLAKE_COUNT = 520;
+      const FLAKE_COUNT = 1620;
       const GRAVITY = 0.035;
       const WIND_BASE = 0.012;
-      const MAX_PILE_HEIGHT = 220;
+      const MAX_PILE_HEIGHT = 1340;
       const PILE_CELL = 6;
       const PILE_EPS = 0.35;
-      const PILE_GAIN = 1.1;
-      const SPREAD = 0.22;
+      const PILE_GAIN = 4.4;
+      const SPREAD = 0.26
       const FLATTEN = 0.985;
 
       let flakes = [];
       let pile = [];
       let cols = 0;
       let time = 0;
-
-      const GARLAND = {
-        wireColor: 'rgba(120, 140, 165, 0.55)',
-        wireWidth: 2,
-        sag: 26,
-        bulbCount: 18,
-        colors: [
-          { r: 255, g: 80,  b: 80  },
-          { r: 255, g: 200, b: 70  },
-          { r: 90,  g: 220, b: 120 },
-          { r: 90,  g: 170, b: 255 },
-          { r: 220, g: 120, b: 255 }
-        ]
-      };
 
       function resize() {
         dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -185,59 +171,6 @@
         if (Math.random() < 0.35) flattenPile();
       }
 
-      function wirePoint(t) {
-        const x = t * W;
-        const baseY = 14;
-        const sag = Math.sin(t * Math.PI) * GARLAND.sag;
-        return { x: x, y: baseY + sag };
-      }
-
-      function drawGarland() {
-        ctx.beginPath();
-        const steps = 64;
-        for (let i = 0; i <= steps; i++) {
-          const t = i / steps;
-          const p = wirePoint(t);
-          if (i === 0) ctx.moveTo(p.x, p.y);
-          else ctx.lineTo(p.x, p.y);
-        }
-        ctx.strokeStyle = GARLAND.wireColor;
-        ctx.lineWidth = GARLAND.wireWidth;
-        ctx.stroke();
-
-        const n = GARLAND.bulbCount;
-        for (let i = 0; i < n; i++) {
-          const t = (i + 0.5) / n;
-          const p = wirePoint(t);
-          const col = GARLAND.colors[i % GARLAND.colors.length];
-
-          const flicker = 0.55 + 0.45 * Math.sin(time * 2.2 + i * 1.7);
-          const alpha = 0.35 + 0.65 * flicker;
-
-          const glowR = 16 + 6 * flicker;
-          const glow = ctx.createRadialGradient(p.x, p.y + 6, 0, p.x, p.y + 6, glowR);
-          glow.addColorStop(0, `rgba(${col.r}, ${col.g}, ${col.b}, ${0.55 * alpha})`);
-          glow.addColorStop(1, `rgba(${col.r}, ${col.g}, ${col.b}, 0)`);
-          ctx.fillStyle = glow;
-          ctx.beginPath();
-          ctx.arc(p.x, p.y + 6, glowR, 0, Math.PI * 2);
-          ctx.fill();
-
-          ctx.beginPath();
-          ctx.arc(p.x, p.y + 6, 5.5, 0, Math.PI * 2);
-          ctx.fillStyle = `rgba(${col.r}, ${col.g}, ${col.b}, ${alpha})`;
-          ctx.shadowColor = `rgba(${col.r}, ${col.g}, ${col.b}, ${0.9 * alpha})`;
-          ctx.shadowBlur = 12;
-          ctx.fill();
-          ctx.shadowBlur = 0;
-
-          ctx.beginPath();
-          ctx.arc(p.x - 1.6, p.y + 4.4, 1.6, 0, Math.PI * 2);
-          ctx.fillStyle = `rgba(255, 255, 255, ${0.65 * alpha})`;
-          ctx.fill();
-        }
-      }
-
       function draw() {
         ctx.clearRect(0, 0, W, H);
         const bg = ctx.createLinearGradient(0, 0, 0, H);
@@ -245,7 +178,6 @@
         bg.addColorStop(1, '#11161d');
         ctx.fillStyle = bg;
         ctx.fillRect(0, 0, W, H);
-        drawGarland();
 
         ctx.beginPath();
         ctx.moveTo(0, H);
