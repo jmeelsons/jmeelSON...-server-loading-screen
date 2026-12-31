@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>GLM SANDBOX</title>
+  <title>GLM</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; }
     html, body {
@@ -75,8 +75,9 @@
       const PILE_CELL = 6;
       const PILE_EPS = 0.35;
       const PILE_GAIN = 4.4;
-      const SPREAD = 0.26
-      const FLATTEN = 0.985;
+      const SPREAD = 0.26;
+      const FLATTEN = 0.94;
+      const SMOOTH_PASSES = 3;
 
       let flakes = [];
       let pile = [];
@@ -140,9 +141,11 @@
       }
 
       function flattenPile() {
-        for (let i = 1; i < cols - 1; i++) {
-          const avg = (pile[i - 1] + pile[i] + pile[i + 1]) / 3;
-          pile[i] = pile[i] * FLATTEN + avg * (1 - FLATTEN);
+        for (let pass = 0; pass < SMOOTH_PASSES; pass++) {
+          for (let i = 1; i < cols - 1; i++) {
+            const avg = (pile[i - 1] + pile[i] + pile[i + 1]) / 3;
+            pile[i] = pile[i] * FLATTEN + avg * (1 - FLATTEN);
+          }
         }
       }
 
@@ -181,11 +184,17 @@
 
         ctx.beginPath();
         ctx.moveTo(0, H);
-        for (let i = 0; i < cols; i++) {
-          const x = i * PILE_CELL;
-          const h = pile[i] * PILE_EPS;
-          ctx.lineTo(x, H - h);
+        const step = PILE_CELL;
+        for (let i = 0; i < cols - 1; i++) {
+          const x0 = i * step;
+          const x1 = (i + 1) * step;
+          const h0 = pile[i] * PILE_EPS;
+          const h1 = pile[i + 1] * PILE_EPS;
+          const mx = (x0 + x1) / 2;
+          const my = H - (h0 + h1) / 2;
+          ctx.quadraticCurveTo(x0, H - h0, mx, my);
         }
+        ctx.lineTo(W, H - pile[cols - 1] * PILE_EPS);
         ctx.lineTo(W, H);
         ctx.closePath();
 
